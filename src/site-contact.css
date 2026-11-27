@@ -1,0 +1,45 @@
+.contact__line span,
+.ftr__contact-link {
+  overflow-wrap: anywhere;
+}
+
+.contact__lines--light {
+  margin-top: 0;
+}
+
+.contact__lines--light .contact__line {
+  border-color: var(--rule);
+  color: var(--ink);
+}
+
+.contact__lines--light .contact__line small {
+  color: var(--sage);
+}
+
+.contact__lines--light .contact__line:hover small,
+.vform .form__sent {
+  color: var(--pine);
+}
+
+.form__sent a,
+.ftr__contact-link {
+  color: inherit;
+  text-underline-offset: 0.18em;
+}
+
+.ftr__contact-link {
+  text-decoration: none;
+}
+
+.ftr__contact-link:hover,
+.ftr__contact-link:focus-visible {
+  color: var(--paper);
+  text-decoration: underline;
+}
+
+.ftr__social {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.85rem;
+  margin-top: 0.45rem;
+}

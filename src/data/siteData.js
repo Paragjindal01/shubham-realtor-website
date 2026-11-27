@@ -79,55 +79,6 @@ export const SERVICES = [
 ];
 
 // ============================================================
-// FEATURED PROPERTIES DATA
-// TODO: Replace with real property listings from your MLS/database
-// ============================================================
-export const FEATURED_PROPERTIES = [
-  {
-    id: 1,
-    price: '$789,000',
-    address: '124 Maple Grove Drive',
-    city: 'London, ON',
-    beds: 4,
-    baths: 3,
-    sqft: '2,450',
-    type: 'Detached',
-    status: 'For Sale',
-    // TODO: Replace placeholder image URL below with real property photo
-    image: null,
-    imageAlt: 'Beautiful detached home in London, ON',
-  },
-  {
-    id: 2,
-    price: '$529,000',
-    address: '88 Riverdale Crescent',
-    city: 'Kitchener, ON',
-    beds: 3,
-    baths: 2,
-    sqft: '1,720',
-    type: 'Semi-Detached',
-    status: 'For Sale',
-    // TODO: Replace placeholder image URL below with real property photo
-    image: null,
-    imageAlt: 'Modern semi-detached in Kitchener, ON',
-  },
-  {
-    id: 3,
-    price: '$1,150,000',
-    address: '45 Lakeview Terrace',
-    city: 'Windsor, ON',
-    beds: 5,
-    baths: 4,
-    sqft: '3,800',
-    type: 'Luxury Estate',
-    status: 'For Sale',
-    // TODO: Replace placeholder image URL below with real property photo
-    image: null,
-    imageAlt: 'Luxury estate with lake view in Windsor, ON',
-  },
-];
-
-// ============================================================
 // REVIEWS DATA — Real reviews from Rate-My-Agent
 // Source: https://rate-my-agent.com/shubham-saini-ratings-ottawa-120221
 // ============================================================

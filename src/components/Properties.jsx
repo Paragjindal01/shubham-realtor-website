@@ -1,165 +1,169 @@
+import { useRef, useState } from 'react';
 import { useInView } from '../hooks/useScrollAnimation';
-import { FEATURED_PROPERTIES } from '../data/siteData';
+import ottawaListings from '../data/ottawaListings.json';
 
-// Property status badge color
-const statusColors = {
-  'For Sale': 'bg-green-500/20 text-green-400 border-green-500/30',
-  'Sold': 'bg-red-500/20 text-red-400 border-red-500/30',
-  'Pending': 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30',
-};
+const LISTINGS_PER_PAGE = 12;
+const FILTERS = [
+  { value: 'all', label: 'All' },
+  { value: 'sale', label: 'Buy' },
+  { value: 'lease', label: 'Rent' },
+];
 
-function PropertyCard({ property, index }) {
+const priceFormat = new Intl.NumberFormat('en-CA', {
+  style: 'currency',
+  currency: 'CAD',
+  maximumFractionDigits: 0,
+});
+
+const checkedDate = new Intl.DateTimeFormat('en-CA', {
+  dateStyle: 'long',
+  timeZone: 'UTC',
+}).format(new Date(ottawaListings.checkedOn));
+
+function PropertyCard({ property }) {
+  const isLease = property.transaction === 'lease';
+  const stats = [
+    property.beds && `${property.beds} ${property.beds === '1' ? 'bed' : 'beds'}`,
+    property.baths && `${property.baths} ${property.baths === '1' ? 'bath' : 'baths'}`,
+    property.sqft && `${property.sqft} sq ft`,
+  ].filter(Boolean);
+
   return (
-    <div
-      id={`property-${property.id}`}
-      className="property-card glass-card-dark overflow-hidden border border-white/6 gold-border-glow"
-      style={{ animationDelay: `${index * 0.15}s` }}
-    >
-      {/* Property Image */}
-      <div className="relative h-56 overflow-hidden bg-navy-800">
-        {property.image ? (
-          <img
-            src={property.image}
-            alt={property.imageAlt}
-            className="w-full h-full object-cover"
-          />
-        ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-navy-800 to-navy-950 relative">
-            <div className="absolute inset-0 opacity-[0.05]"
-              style={{
-                backgroundImage: 'repeating-linear-gradient(45deg, transparent, transparent 10px, rgba(230,184,0,0.5) 10px, rgba(230,184,0,0.5) 11px)',
-              }}
-            />
-            <svg className="w-10 h-10 text-gold-500/20 relative z-10 mb-2" fill="currentColor" viewBox="0 0 24 24">
-              <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V5h14v14zm-5-7l-3 3.72L9 13l-3 4h14l-4-5z"/>
-            </svg>
-            <p className="text-white/40 font-medium text-xs relative z-10 uppercase tracking-widest">Property Photo</p>
-            <p className="text-gold-500/60 font-serif text-sm relative z-10">Coming Soon</p>
-          </div>
-        )}
+    <li className="property-card glass-card-dark gold-border-glow flex flex-col p-5 sm:p-6">
+      <p className="text-xs font-semibold uppercase tracking-wider text-gold-400">
+        {isLease ? 'For Lease' : 'For Sale'}
+      </p>
+      <h3 className="mt-2 text-base font-semibold text-white">{property.address}</h3>
+      <p className="mt-2 font-serif text-2xl font-bold text-gold-300">
+        {priceFormat.format(property.price)}{' '}
+        <span className="font-sans text-sm font-medium text-white/65">CAD</span>
+      </p>
 
-        {/* Status badge */}
-        <div className="absolute top-4 left-4">
-          <span className={`text-xs font-semibold px-3 py-1 rounded-full border ${statusColors[property.status]}`}>
-            {property.status}
-          </span>
-        </div>
+      {stats.length > 0 && (
+        <ul aria-label="Property features" className="flex flex-wrap gap-x-4 gap-y-1 pt-4 text-sm text-white/70">
+          {stats.map((stat) => <li key={stat}>{stat}</li>)}
+        </ul>
+      )}
 
-        {/* Type badge */}
-        <div className="absolute top-4 right-4">
-          <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-black/40 backdrop-blur-sm text-white/70 border border-white/10">
-            {property.type}
-          </span>
-        </div>
-
-        {/* Price overlay */}
-        <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-navy-950/90 to-transparent p-4">
-          <p className="font-serif text-2xl font-bold gold-text">{property.price}</p>
-        </div>
-      </div>
-
-      {/* Property Details */}
-      <div className="p-6">
-        <h3 className="text-white font-semibold text-base mb-1 truncate">{property.address}</h3>
-        <p className="text-white/45 text-sm mb-4 flex items-center gap-1">
-          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-            <path strokeLinecap="round" strokeLinejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-          </svg>
-          {property.city}
+      <div className="mt-auto pt-4">
+        <p className="border-t border-white/10 pt-3 text-xs leading-relaxed text-white/60">
+          MLS® {property.id}
+          <br />
+          Listed by {property.brokerage}
         </p>
-
-        {/* Stats row */}
-        <div className="flex items-center gap-4 py-4 border-y border-white/8">
-          <div className="flex items-center gap-1.5">
-            <svg className="w-4 h-4 text-gold-500/60" fill="currentColor" viewBox="0 0 24 24">
-              <path d="M7 13c1.66 0 3-1.34 3-3S8.66 7 7 7s-3 1.34-3 3 1.34 3 3 3zm12-6h-8v7H3V5H1v15h2v-3h18v3h2v-9c0-2.21-1.79-4-4-4z"/>
-            </svg>
-            <span className="text-sm text-white/65">{property.beds} Beds</span>
-          </div>
-          <div className="w-px h-4 bg-white/15" />
-          <div className="flex items-center gap-1.5">
-            <svg className="w-4 h-4 text-gold-500/60" fill="currentColor" viewBox="0 0 24 24">
-              <path d="M21 10H7V7c0-.55-.45-1-1-1s-1 .45-1 1v3H3c-1.1 0-2 .9-2 2v6h22v-6c0-1.1-.9-2-2-2zm0 6H3v-4h18v4zM5 20h2v1c0 .55.45 1 1 1s1-.45 1-1v-1h6v1c0 .55.45 1 1 1s1-.45 1-1v-1h2"/>
-            </svg>
-            <span className="text-sm text-white/65">{property.baths} Baths</span>
-          </div>
-          <div className="w-px h-4 bg-white/15" />
-          <div className="flex items-center gap-1.5">
-            <svg className="w-4 h-4 text-gold-500/60" fill="currentColor" viewBox="0 0 24 24">
-              <path d="M19 5v14H5V5h14m2-2H3v18h18V3z"/>
-            </svg>
-            <span className="text-sm text-white/65">{property.sqft} sqft</span>
-          </div>
-        </div>
-
-        {/* View details button */}
-        <button
-          className="mt-5 w-full btn-outline text-sm group flex items-center justify-center gap-2"
-          onClick={() => {
-            // TODO: Link to full property listing page or MLS
-            document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' });
-          }}
+        <a
+          href={property.detailUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="btn-outline mt-4 w-full justify-center text-sm"
+          aria-label={`View listing for ${property.address}, ${isLease ? 'for lease' : 'for sale'} (opens in a new tab)`}
         >
-          View Details
-          <svg className="w-4 h-4 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-          </svg>
-        </button>
+          View Listing
+        </a>
       </div>
-    </div>
+    </li>
   );
 }
 
 export default function Properties() {
   const ref = useInView();
+  const resultsRef = useRef(null);
+  const [filter, setFilter] = useState('all');
+  const [page, setPage] = useState(1);
+
+  const matches = filter === 'all'
+    ? ottawaListings.listings
+    : ottawaListings.listings.filter((listing) => listing.transaction === filter);
+  const pageCount = Math.ceil(matches.length / LISTINGS_PER_PAGE);
+  const offset = (page - 1) * LISTINGS_PER_PAGE;
+  const visibleListings = matches.slice(offset, offset + LISTINGS_PER_PAGE);
+
+  function changePage(nextPage) {
+    setPage(nextPage);
+    resultsRef.current?.focus();
+  }
 
   return (
-    <section id="properties" className="py-24 lg:py-32 relative overflow-hidden">
-      {/* Decorative bg */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[400px] bg-navy-800/20 rounded-full blur-3xl" />
+    <section id="properties" aria-labelledby="properties-title" className="relative overflow-hidden py-24 lg:py-32">
+      <div aria-hidden="true" className="absolute left-1/2 top-1/2 h-[400px] w-[800px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-navy-800/20 blur-3xl" />
 
-      <div ref={ref} className="fade-section relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Section Header */}
-        <div className="text-center mb-14">
-          <div className="flex items-center justify-center gap-3 mb-4">
-            <div className="w-8 h-0.5 bg-gold-gradient" />
-            <span className="text-xs font-semibold tracking-widest uppercase text-gold-400">
-              Listings
-            </span>
-            <div className="w-8 h-0.5 bg-gold-gradient" />
-          </div>
-          <h2 className="font-serif text-4xl sm:text-5xl font-bold text-white mb-4">
-            Featured <span className="gold-text">Properties</span>
+      <div ref={ref} className="fade-section relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="mb-8 text-center">
+          <h2 id="properties-title" className="mb-4 font-serif text-4xl font-bold text-white sm:text-5xl">
+            Ottawa <span className="gold-text">Properties</span>
           </h2>
-          <p className="text-white/55 text-lg max-w-xl mx-auto leading-relaxed">
-            Hand-picked properties across Ontario. Contact me to explore current listings or
-            let me find the perfect home for you.
+          <p className="mx-auto max-w-xl text-lg leading-relaxed text-white/70">
+            Browse homes for sale under $1 million and homes for rent in Ottawa.
           </p>
-
+          <p className="mt-3 text-sm text-white/60">
+            Listings checked <time dateTime={ottawaListings.checkedOn}>{checkedDate}</time>.
+            Check each original listing for its current price and availability.
+          </p>
         </div>
 
-        {/* Properties Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
-          {FEATURED_PROPERTIES.map((property, index) => (
-            <PropertyCard key={property.id} property={property} index={index} />
+        <div role="group" aria-label="Filter by transaction" className="flex flex-wrap justify-center gap-3">
+          {FILTERS.map(({ value, label }) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={filter === value}
+              aria-controls="ottawa-properties-results"
+              className={`min-w-20 justify-center text-sm ${filter === value ? 'btn-gold' : 'btn-outline'}`}
+              onClick={() => {
+                setFilter(value);
+                setPage(1);
+              }}
+            >
+              {label}
+            </button>
           ))}
         </div>
 
-        {/* Bottom CTA */}
-        <div className="text-center mt-12">
+        <p
+          ref={resultsRef}
+          tabIndex={-1}
+          role="status"
+          className="my-5 scroll-mt-24 text-center text-sm text-white/65 focus-visible:outline-gold-400"
+        >
+          {visibleListings.length
+            ? `Showing ${offset + 1}–${offset + visibleListings.length} of ${matches.length} listings`
+            : 'No listings match this filter.'}
+        </p>
+
+        <ul id="ottawa-properties-results" role="list" aria-label="Ottawa property listings" className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {visibleListings.map((property) => <PropertyCard key={property.id} property={property} />)}
+        </ul>
+
+        {pageCount > 1 && (
+          <nav aria-label="Property listings pages" className="mt-8 flex flex-wrap items-center justify-center gap-3 sm:gap-5">
+            <button
+              type="button"
+              className="btn-outline text-sm disabled:cursor-default disabled:opacity-35 disabled:hover:translate-y-0 disabled:hover:bg-transparent disabled:hover:shadow-none"
+              disabled={page === 1}
+              onClick={() => changePage(page - 1)}
+            >
+              Previous
+            </button>
+            <span className="text-sm text-white/70">Page {page} of {pageCount}</span>
+            <button
+              type="button"
+              className="btn-outline text-sm disabled:cursor-default disabled:opacity-35 disabled:hover:translate-y-0 disabled:hover:bg-transparent disabled:hover:shadow-none"
+              disabled={page === pageCount}
+              onClick={() => changePage(page + 1)}
+            >
+              Next
+            </button>
+          </nav>
+        )}
+
+        <div className="mt-8 text-center text-sm">
           <a
-            href="#contact"
-            onClick={(e) => {
-              e.preventDefault();
-              document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' });
-            }}
-            className="btn-gold inline-flex items-center gap-2"
+            href={ottawaListings.sourceUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-gold-400 underline underline-offset-4 hover:text-gold-300"
           >
-            View All Listings
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-            </svg>
+            Browse listings on Team Vishal
           </a>
         </div>
       </div>
