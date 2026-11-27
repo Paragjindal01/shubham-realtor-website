@@ -75,7 +75,6 @@ interface RuntimeSegment extends Segment {
   layer: HTMLElement;
   start: number;
   end: number;
-  current: number;
   target: number;
   visible: boolean;
   loading: boolean;
@@ -92,6 +91,8 @@ interface Controller {
 }
 
 type ThemeStyle = CSSProperties & Record<`--ss-${string}`, string | number>;
+
+const compactCaptionQuery = "(max-width: 900px) and (prefers-reduced-motion: no-preference)";
 
 const clamp = (value: number, min = 0, max = 1) =>
   Math.min(max, Math.max(min, value));
@@ -166,6 +167,23 @@ function buildSegments(
   return result;
 }
 
+function SceneCopy({ scene, first }: { scene: ScrollScrubScene; first: boolean }) {
+  const Heading = first ? "h1" : "h2";
+  return (
+    <div className="scroll-scrub__copy">
+      {scene.kicker && <p className="scroll-scrub__kicker">{scene.kicker}</p>}
+      <Heading className="scroll-scrub__title">{scene.title}</Heading>
+      <p className="scroll-scrub__body">{scene.body}</p>
+      {scene.tags?.length ? (
+        <ul className="scroll-scrub__tags">
+          {scene.tags.map((tag) => <li key={tag}>{tag}</li>)}
+        </ul>
+      ) : null}
+      {scene.actions && <div className="scroll-scrub__actions">{scene.actions}</div>}
+    </div>
+  );
+}
+
 export function ScrollScrub({
   scenes,
   connectors,
@@ -174,9 +192,11 @@ export function ScrollScrub({
   onActiveSectionChange,
 }: ScrollScrubProps) {
   const rootRef = useRef<HTMLElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<Controller | null>(null);
   const onActiveRef = useRef(onActiveSectionChange);
   const [activeSection, setActiveSection] = useState(0);
+  const [compactCaptions, setCompactCaptions] = useState(false);
   const segments = useMemo(
     () => buildSegments(scenes, connectors ?? []),
     [connectors, scenes]
@@ -190,8 +210,17 @@ export function ScrollScrub({
   }, [onActiveSectionChange]);
 
   useEffect(() => {
+    const query = window.matchMedia(compactCaptionQuery);
+    const sync = () => setCompactCaptions(query.matches);
+    sync();
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, []);
+
+  useEffect(() => {
     const root = rootRef.current;
-    if (!root || segments.length === 0) {
+    const stage = stageRef.current;
+    if (!root || !stage || segments.length === 0) {
       return;
     }
 
@@ -208,9 +237,8 @@ export function ScrollScrub({
       throw new Error("ScrollScrub segment markup is out of sync");
     }
 
-    const reduceMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
-    ).matches;
+    const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let reduceMotion = motionPreference.matches;
     const coarsePointer = window.matchMedia(
       "(hover: none) and (pointer: coarse)"
     ).matches;
@@ -221,7 +249,6 @@ export function ScrollScrub({
     const runtime: RuntimeSegment[] = segments.map((segment, index) => ({
       ...segment,
       band: bandNodes[index],
-      current: 0,
       end: 0,
       failed: false,
       layer: layerNodes[index],
@@ -235,11 +262,11 @@ export function ScrollScrub({
     let active = -1;
     let destroyed = false;
     let dirty = true;
+    let geometryDirty = true;
     let frame = 0;
     let rootTop = 0;
     let total = 1;
     let viewportHeight = window.innerHeight;
-    let layoutWidth = window.innerWidth;
     let userReady = false;
 
     const unloadClip = (segment: RuntimeSegment) => {
@@ -255,7 +282,6 @@ export function ScrollScrub({
       segment.loading = false;
       segment.ready = false;
       segment.failed = false;
-      segment.current = segment.target;
       delete segment.layer.dataset.videoPainted;
       delete segment.layer.dataset.videoFailed;
     };
@@ -263,8 +289,7 @@ export function ScrollScrub({
     const layout = () => {
       const pageY = window.scrollY || window.pageYOffset;
       rootTop = root.getBoundingClientRect().top + pageY;
-      viewportHeight = window.innerHeight;
-      layoutWidth = window.innerWidth;
+      viewportHeight = stage.clientHeight;
 
       for (const segment of runtime) {
         if (
@@ -345,7 +370,7 @@ export function ScrollScrub({
             }
             segment.ready = true;
             segment.loading = false;
-            dirty = true;
+            onScroll();
           },
           { once: true }
         );
@@ -353,7 +378,7 @@ export function ScrollScrub({
           "loadeddata",
           () => {
             if (
-              userReady &&
+              userReady && segment.visible &&
               segment.video === video &&
               segment.loadedSource === source
             ) {
@@ -385,14 +410,14 @@ export function ScrollScrub({
           () => {
             if (segment.video === video && segment.loadedSource === source) {
               segment.layer.dataset.videoPainted = "true";
+              if (segment.visible) requestTick();
             }
-          },
-          { once: true }
+          }
         );
 
-        segment.layer.append(video);
         segment.objectUrl = objectUrl;
         segment.video = video;
+        segment.layer.append(video);
       } catch (error) {
         if (
           request.signal.aborted ||
@@ -409,15 +434,17 @@ export function ScrollScrub({
 
     const readScroll = () => {
       const pageY = window.scrollY || window.pageYOffset;
-      const y = clamp(pageY - rootTop, 0, total);
+      const relativeY = pageY - rootTop;
+      const y = clamp(relativeY, 0, total);
+      const reelVisible = relativeY < total && relativeY > -viewportHeight;
       const crossfade = 0.1 * viewportHeight;
       let currentIndex = 0;
 
       for (const [index, segment] of runtime.entries()) {
-        if (y >= segment.start) {
-          currentIndex = index;
-        }
+        if (y >= segment.start) currentIndex = index;
+      }
 
+      for (const [index, segment] of runtime.entries()) {
         const length = Math.max(segment.end - segment.start, 1);
         const local = clamp((y - segment.start) / length);
         segment.target = segment.linger
@@ -436,12 +463,12 @@ export function ScrollScrub({
           opacity = outside === 0 ? 1 : 0;
         }
 
-        segment.visible = opacity > 0.001;
+        segment.visible = reelVisible && opacity > 0.001;
         segment.layer.style.opacity = String(opacity);
         segment.layer.style.zIndex = index === currentIndex ? "2" : "1";
 
         if (
-          y > segment.start - 1.5 * viewportHeight &&
+          reelVisible && y > segment.start - 1.5 * viewportHeight &&
           y < segment.end + 1.5 * viewportHeight
         ) {
           void loadClip(segment);
@@ -469,19 +496,11 @@ export function ScrollScrub({
     const updateVideos = () => {
       for (const segment of runtime) {
         const { video } = segment;
-        if (!video || !segment.ready || video.seeking) {
+        if (!video || !segment.visible || !segment.ready || video.seeking) {
           continue;
         }
-        if (
-          !segment.visible &&
-          Math.abs(segment.current - segment.target) < 0.002
-        ) {
-          continue;
-        }
-
-        segment.current += (segment.target - segment.current) * 0.2;
         const targetTime =
-          clamp(segment.current, 0, 0.999) * (video.duration || 1);
+          clamp(segment.target, 0, 0.999) * (video.duration || 1);
         const epsilon = isMobile() ? 0.02 : 0.008;
         if (Math.abs(video.currentTime - targetTime) > epsilon) {
           try {
@@ -493,26 +512,39 @@ export function ScrollScrub({
       }
     };
 
-    const tick = () => {
+    function tick() {
+      frame = 0;
       if (destroyed) {
         return;
+      }
+      if (geometryDirty) {
+        geometryDirty = false;
+        layout();
       }
       if (dirty) {
         dirty = false;
         readScroll();
       }
       updateVideos();
-      frame = window.requestAnimationFrame(tick);
-    };
+    }
 
-    const onScroll = () => {
+    function requestTick() {
+      if (!frame && !destroyed) frame = window.requestAnimationFrame(tick);
+    }
+
+    function onScroll() {
       dirty = true;
-    };
+      requestTick();
+    }
+
     const onResize = () => {
-      if (coarsePointer && window.innerWidth === layoutWidth) {
-        return;
-      }
-      layout();
+      geometryDirty = true;
+      requestTick();
+    };
+    const onMotionChange = () => {
+      reduceMotion = motionPreference.matches;
+      if (reduceMotion) runtime.forEach(unloadClip);
+      onResize();
     };
     const onFirstGesture = () => {
       if (userReady) {
@@ -520,7 +552,7 @@ export function ScrollScrub({
       }
       userReady = true;
       for (const segment of runtime) {
-        void primeVideo(segment.video);
+        if (segment.visible) void primeVideo(segment.video);
       }
     };
 
@@ -544,7 +576,10 @@ export function ScrollScrub({
 
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onResize);
-    window.addEventListener("orientationchange", layout);
+    motionPreference.addEventListener("change", onMotionChange);
+    const resizeObserver = new ResizeObserver(onResize);
+    resizeObserver.observe(stage);
+    bandNodes.forEach((band) => resizeObserver.observe(band));
     window.addEventListener("pointerdown", onFirstGesture, {
       once: true,
       passive: true,
@@ -554,8 +589,7 @@ export function ScrollScrub({
       passive: true,
     });
 
-    layout();
-    frame = window.requestAnimationFrame(tick);
+    requestTick();
 
     return () => {
       destroyed = true;
@@ -563,7 +597,8 @@ export function ScrollScrub({
       window.cancelAnimationFrame(frame);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
-      window.removeEventListener("orientationchange", layout);
+      motionPreference.removeEventListener("change", onMotionChange);
+      resizeObserver.disconnect();
       window.removeEventListener("pointerdown", onFirstGesture);
       window.removeEventListener("touchstart", onFirstGesture);
       root.style.removeProperty("--ss-progress");
@@ -587,14 +622,16 @@ export function ScrollScrub({
     "--ss-ink": theme.ink,
     "--ss-muted": theme.muted,
   };
+  const activeScene = scenes[activeSection] ?? scenes[0];
 
   return (
     <section
       className={["scroll-scrub", className].filter(Boolean).join(" ")}
+      data-compact-captions={compactCaptions}
       ref={rootRef}
       style={themeStyle}
     >
-      <div className="scroll-scrub__stage">
+      <div className="scroll-scrub__stage" ref={stageRef}>
         <div aria-hidden="true" className="scroll-scrub__media">
           {segments.map((segment, index) => {
             const layerStyle: ThemeStyle = {
@@ -633,6 +670,12 @@ export function ScrollScrub({
           <span />
         </div>
 
+        {compactCaptions && (
+          <div className="scroll-scrub__mobile-caption">
+            <SceneCopy scene={activeScene} first={activeScene === scenes[0]} key={activeScene.id} />
+          </div>
+        )}
+
         <nav aria-label="Scroll chapters" className="scroll-scrub__route">
           {scenes.map((scene, index) => (
             <button
@@ -651,7 +694,7 @@ export function ScrollScrub({
       <div className="scroll-scrub__story">
         {segments.map((segment) => {
           const bandStyle: CSSProperties = {
-            minHeight: `${Math.max(segment.weight, 0.2) * 100}dvh`,
+            minHeight: `calc(var(--ss-scroll-viewport) * ${Math.max(segment.weight, 0.2)})`,
           };
 
           if (segment.kind === "connector") {
@@ -670,38 +713,21 @@ export function ScrollScrub({
           if (!scene) {
             return null;
           }
-          const Heading = segment.sectionIndex === 0 ? "h1" : "h2";
-
           return (
             <article
               className="scroll-scrub__chapter"
+              aria-hidden={compactCaptions || undefined}
               data-align={scene.align ?? "left"}
               data-scroll-scrub-band=""
               id={scene.id}
               key={segment.key}
               style={bandStyle}
             >
-              <div className="scroll-scrub__chapter-pin">
-                <div className="scroll-scrub__copy">
-                  {scene.kicker ? (
-                    <p className="scroll-scrub__kicker">{scene.kicker}</p>
-                  ) : null}
-                  <Heading className="scroll-scrub__title">
-                    {scene.title}
-                  </Heading>
-                  <p className="scroll-scrub__body">{scene.body}</p>
-                  {scene.tags?.length ? (
-                    <ul className="scroll-scrub__tags">
-                      {scene.tags.map((tag) => (
-                        <li key={tag}>{tag}</li>
-                      ))}
-                    </ul>
-                  ) : null}
-                  {scene.actions ? (
-                    <div className="scroll-scrub__actions">{scene.actions}</div>
-                  ) : null}
+              {!compactCaptions && (
+                <div className="scroll-scrub__chapter-pin">
+                  <SceneCopy scene={scene} first={segment.sectionIndex === 0} />
                 </div>
-              </div>
+              )}
             </article>
           );
         })}

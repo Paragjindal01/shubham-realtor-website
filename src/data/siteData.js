@@ -119,8 +119,8 @@ export const REVIEWS = [
 // RATE-MY-AGENT SUMMARY STATS — Real data
 // ============================================================
 export const REVIEW_STATS = {
-  overall: '4.97',
-  totalReviews: 9,
+  overall: '4.99',
+  totalReviews: 11,
   recommendRatio: '100%',
   successRatio: '100%',
   knowledgeable: '5.00',

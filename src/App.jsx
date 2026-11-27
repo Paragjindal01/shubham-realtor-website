@@ -8,16 +8,14 @@ import ListingsPage from './routes/listings';
 import PropertyPage from './routes/property.$slug';
 import SellingPage from './routes/selling';
 import { MobileBar, PageHero, SiteFooter, SiteHeader } from './components/site-kit';
-import { findProperty } from './data/properties';
 
 const pages = {
-  '/': { Component: HomePage, title: 'Real Estate in Ottawa' },
-  '/about': { Component: AboutPage, title: 'About' },
-  '/book': { Component: BookPage, title: 'Book a Private Viewing' },
-  '/buying': { Component: BuyingPage, title: 'Buying' },
-  '/contact': { Component: ContactPage, title: 'Contact' },
-  '/listings': { Component: ListingsPage, title: 'Ottawa Listings' },
-  '/selling': { Component: SellingPage, title: 'Selling' },
+  '/about': AboutPage,
+  '/book': BookPage,
+  '/buying': BuyingPage,
+  '/contact': ContactPage,
+  '/listings': ListingsPage,
+  '/selling': SellingPage,
 };
 
 const homeAnchors = {
@@ -46,16 +44,12 @@ function MissingPage() {
   );
 }
 
-export default function App() {
-  const path = window.location.pathname.replace(/\/+$/, '') || '/';
-  const slug = /^\/(?:property|listings)\/([^/]+)$/.exec(path)?.[1];
-  const page = Object.hasOwn(pages, path) ? pages[path] : null;
-  const property = slug && findProperty(slug);
-  const title = property?.address ?? page?.title ?? 'Page unavailable';
-  const Component = page?.Component ?? MissingPage;
+export default function App({ page }) {
+  const { path, property, title } = page;
+  const Component = pages[path] ?? MissingPage;
 
   useEffect(() => {
-    document.title = `Shubham Saini | ${title}`;
+    document.title = title;
     const anchor = window.location.hash.slice(1);
     const target = path === '/' && Object.hasOwn(homeAnchors, anchor) ? homeAnchors[anchor] : anchor;
     if (target) {
@@ -67,7 +61,7 @@ export default function App() {
     <HomePage />
   ) : (
     <div className="ss-page">
-      {slug ? <PropertyPage slug={slug} /> : <Component />}
+      {property ? <PropertyPage slug={property.slug} /> : <Component />}
     </div>
   );
 }

@@ -49,10 +49,10 @@ export default function Index() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const bands = Array.from(
-      document.querySelectorAll<HTMLElement>("[data-parallax]"),
+    const canParallax = window.matchMedia(
+      "(prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine)",
     );
+    const bands = document.querySelectorAll<HTMLElement>("[data-parallax]");
     let frame = 0;
 
     const paint = () => {
@@ -63,9 +63,10 @@ export default function Index() {
       if (progressRef.current) {
         progressRef.current.style.setProperty("--p", String(ratio));
       }
-      if (!reduce) {
+      if (canParallax.matches) {
         for (const band of bands) {
           const rect = band.getBoundingClientRect();
+          if (rect.bottom <= 0 || rect.top >= window.innerHeight) continue;
           const offset =
             (rect.top + rect.height / 2 - window.innerHeight / 2) /
             window.innerHeight;
@@ -150,7 +151,8 @@ export default function Index() {
             <div className="listings__head">
               <h2 className="d-l rise">Explore properties</h2>
               <p className="lede rise rise-2">
-                Ottawa homes for sale under $1 million and homes for rent. Browse the collection from Team Vishal.
+                I’m Shubham Saini, an Ottawa real estate agent with eXp Realty, Brokerage.
+                Explore homes for sale under $1 million and homes for rent from Team Vishal.
               </p>
             </div>
 
