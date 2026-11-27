@@ -151,8 +151,8 @@ export default function ListingsPage() {
                   value={filters.sort}
                 >
                   <option value="source">As listed</option>
-                  <option value="price-asc">Price, low to high</option>
-                  <option value="price-desc">Price, high to low</option>
+                  <option value="price-asc">Lowest price</option>
+                  <option value="price-desc">Highest price</option>
                 </select>
               </div>
               <div className="filters__count" role="status">
@@ -167,9 +167,8 @@ export default function ListingsPage() {
 
         <section
           aria-label="Property results"
-          className="page-band"
+          className="page-band listing-results"
           ref={resultsRef}
-          style={{ scrollMarginTop: "calc(var(--header-h) + 4.5rem)" }}
           tabIndex={-1}
         >
           <div className="shell">

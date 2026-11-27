@@ -246,11 +246,11 @@ export default function Index() {
 
         <section className="band" id="approach">
           <div className="shell story">
-            <figure className="story__media portrait-frame rise">
+            <figure className="portrait-frame rise">
               <img
                 alt="Shubham Saini, salesperson with EXP REALTY, Brokerage"
                 height={1500}
-                loading="eager"
+                loading="lazy"
                 src="/assets/portrait-2027.jpg"
                 width={1200}
               />

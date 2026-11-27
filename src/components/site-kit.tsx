@@ -5,6 +5,7 @@ import { money } from "@/data/properties";
 import "@/site-pages.css";
 import "@/site.css";
 import "@/site-contact.css";
+import "@/site-navigation.css";
 
 const NAV = [
   { href: "/listings", label: "Listings" },
@@ -32,31 +33,30 @@ const socialLinks = [
 export function SiteHeader({ active }: { active?: string }) {
   const [open, setOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
+  const menuDialog = useRef<HTMLDialogElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (!open) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    function closeOnEscape(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
-      setOpen(false);
-      menuButton.current?.focus();
+    const mobile = window.matchMedia("(max-width: 900px)");
+    function closeOnDesktop(event: MediaQueryListEvent) {
+      if (!event.matches) menuDialog.current?.close();
     }
-
-    document.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [open]);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const close = () => setOpen(false);
-    window.addEventListener("resize", close);
-    return () => window.removeEventListener("resize", close);
+    mobile.addEventListener("change", closeOnDesktop);
+    return () => mobile.removeEventListener("change", closeOnDesktop);
   }, []);
+
+  function openMenu() {
+    const dialog = menuDialog.current;
+    if (!dialog || dialog.open) return;
+    dialog.showModal();
+    setOpen(true);
+    closeButton.current?.focus({ preventScroll: true });
+  }
+
+  function restoreMenuFocus() {
+    setOpen(false);
+    menuButton.current?.focus({ preventScroll: true });
+  }
 
   return (
     <header className="hdr">
@@ -84,42 +84,65 @@ export function SiteHeader({ active }: { active?: string }) {
         <button
           aria-controls="site-menu"
           aria-expanded={open}
-          aria-label={open ? "Close menu" : "Open menu"}
+          aria-label="Open menu"
           className="menu-btn"
-          onClick={() => setOpen((value) => !value)}
+          onClick={openMenu}
           ref={menuButton}
           type="button"
         >
-          <span data-open={open} />
-          <span data-open={open} />
+          <span aria-hidden="true" />
+          <span aria-hidden="true" />
         </button>
       </div>
 
-      <div className="menu" data-open={open} id="site-menu" inert={!open}>
-        <nav aria-label="Mobile" className="menu__nav">
-          {NAV.map((item) => (
-            <a
-              aria-current={active === item.label.toLowerCase() ? "page" : undefined}
-              className="menu__link"
-              href={item.href}
-              key={item.href}
-            >
-              {item.label}
-            </a>
-          ))}
-        </nav>
-        <div className="menu__foot">
-          <a className="menu__cta" href="/book">
-            Book a Private Viewing
+      <dialog
+        aria-label="Site navigation"
+        className="menu"
+        id="site-menu"
+        onClose={restoreMenuFocus}
+        ref={menuDialog}
+      >
+        <div className="shell menu__header">
+          <a className="hdr__brand" href="/">
+            <span className="hdr__name">Shubham Saini</span>
           </a>
-          <a className="menu__phone" href={`tel:${contactLinks.phone}`}>
-            {contactLinks.phoneLabel}
-          </a>
-          <p className="menu__note">
-            Salesperson, EXP REALTY, Brokerage. Ottawa and eastern Ontario.
-          </p>
+          <button
+            aria-label="Close menu"
+            className="menu-btn"
+            onClick={() => menuDialog.current?.close()}
+            ref={closeButton}
+            type="button"
+          >
+            <span aria-hidden="true" data-open="true" />
+            <span aria-hidden="true" data-open="true" />
+          </button>
         </div>
-      </div>
+        <div className="menu__scroll">
+          <nav aria-label="Mobile" className="menu__nav">
+            {NAV.map((item) => (
+              <a
+                aria-current={active === item.label.toLowerCase() ? "page" : undefined}
+                className="menu__link"
+                href={item.href}
+                key={item.href}
+              >
+                {item.label}
+              </a>
+            ))}
+          </nav>
+          <div className="menu__foot">
+            <a className="menu__cta" href="/book">
+              Book a Private Viewing
+            </a>
+            <a className="menu__phone" href={`tel:${contactLinks.phone}`}>
+              {contactLinks.phoneLabel}
+            </a>
+            <p className="menu__note">
+              Salesperson, EXP REALTY, Brokerage. Ottawa and eastern Ontario.
+            </p>
+          </div>
+        </div>
+      </dialog>
     </header>
   );
 }
@@ -188,10 +211,10 @@ export function SiteFooter() {
 
 export function MobileBar() {
   return (
-    <div className="mobilebar">
+    <nav aria-label="Quick contact" className="mobilebar">
       <a href={`tel:${contactLinks.phone}`}>Call</a>
       <a href="/book">Private Viewing</a>
-    </div>
+    </nav>
   );
 }
 
